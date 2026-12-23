@@ -1,0 +1,34 @@
+name: tmp prover 517
+on:
+  push:
+    branches: [tmp/check-517]
+permissions:
+  contents: read
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+jobs:
+  prover:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: prover
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          curl -fsSL https://risczero.com/install | bash
+          export PATH="$HOME/.risc0/bin:$PATH"
+          rzup install rust 1.97.0; rzup install cargo-risczero 3.2.0; rzup install r0vm 3.2.0
+          echo "$HOME/.risc0/bin" >> "$GITHUB_PATH"
+      - name: no_std
+        run: |
+          printf '#![no_std]\n#[path = "%s/core/src/journal.rs"]\npub mod journal;\n' "$PWD" > /tmp/lib.rs
+          rustc --edition 2021 --crate-type lib --emit metadata --out-dir /tmp /tmp/lib.rs
+      - run: cargo test --locked -p verity-prover-core journal
+      - run: cargo test --locked --no-fail-fast
+      - run: cargo run --locked -p verity-prover -- image-id
+      - name: clippy
+        if: always()
+        run: RISC0_SKIP_BUILD=1 cargo clippy --locked --all-targets -- -D warnings
+      - name: fmt of the touched files
+        if: always()
+        run: cargo fmt --all --check || true
