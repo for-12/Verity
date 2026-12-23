@@ -1,0 +1,36 @@
+name: tmp prove
+on:
+  push:
+    branches: [tmp/prove-510]
+permissions:
+  contents: read
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+jobs:
+  prover-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: prover
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          curl -fsSL https://risczero.com/install | bash
+          export PATH="$HOME/.risc0/bin:$PATH"
+          rzup install rust 1.97.0; rzup install cargo-risczero 3.2.0; rzup install r0vm 3.2.0
+          echo "$HOME/.risc0/bin" >> "$GITHUB_PATH"
+      - run: cargo test --locked --no-fail-fast
+      - run: cargo run --locked -p verity-prover -- image-id
+      - if: always()
+        run: cargo fmt --all --check
+      - if: always()
+        run: RISC0_SKIP_BUILD=1 cargo clippy --locked --all-targets -- -D warnings
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          shellcheck -x contracts/escrow-gate-v2/testdata/build_verifier.sh
+          rustup toolchain install 1.97.1 --profile minimal
+          contracts/escrow-gate-v2/testdata/build_verifier.sh
+          git diff --exit-code --stat
