@@ -39,7 +39,8 @@ pub enum Verdict {
 /// `ReexecutionConsensus` so a submission that was never replayed to quorum
 /// can never be presented as one that was, and so nobody is slashed for it.
 ///
-/// `ZkProof` is reserved for Phase 2. No entrypoint accepts it today.
+/// `ZkProof` is written only by EscrowGate v2's `resolve_challenge_with_proof`.
+/// Neither version's `resolve_challenge` accepts it, because it carries no proof.
 #[contracttype]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResolutionMethod {
