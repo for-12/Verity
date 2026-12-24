@@ -1,0 +1,42 @@
+name: tmp 515
+on:
+  push:
+    branches: [tmp/check-515]
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: contracts
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo fmt -p escrow-gate-v2 --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked -p escrow-gate-v2 -- --nocapture
+  deep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: PROPTEST_CASES=5000 cargo test --locked --release -p escrow-gate-v2 proptest_lifecycle -- --nocapture
+  repeat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          cargo test --locked -p escrow-gate-v2 --lib --no-run
+          for r in 1 2 3; do
+            for i in 1 2 3 4; do cargo test --locked -p escrow-gate-v2 --lib -- proptest_lifecycle --nocapture > /tmp/$r$i.log 2>&1 & done; wait
+          done
+          grep -h -E '": |test result|never' /tmp/*.log | sort
+          ! grep -l FAILED /tmp/*.log
+  mutants:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        m: ["keep 1", "pay the", "skip the", "ignore the", "invert the", "record the", "slash the", "invariant 7"]
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash ../.github/mut515.sh "${{ matrix.m }}"
